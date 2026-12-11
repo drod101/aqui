@@ -43,43 +43,49 @@ async function seriesPage(id,version){
  const series=await result(db.from('series').select(cols.series).eq('id',id).single());
  if(version!==routeVersion)return;
  const countries=[['El Salvador',['San Salvador']],['Korea',['Seoul']],['Singapore',['Singapore']],['Pakistan',['Peshawar']],['Mauritania',['Nouakchott']],['United Kingdom',['London']],['Argentina',['Rosario']],['Chile',['Santiago']],['Ecuador',['Manta']],['United States',['New York City','Austin','San Francisco']],['Canada',['Toronto']],['Mexico',['Mexico City']]];
- let selected='Todos',rows=[],speakers=new Map(),refreshing=false;
- const items=await result(db.from('items').select(cols.items).eq('series_id',id).in('type',['talk','sponsor']).order('created_at'));
+ const countryByCity=new Map(countries.flatMap(([country,cities])=>cities.map(city=>[city,country])));
+ const publicItemCols='id,event_id,type,title,speaker,starts_at,body,url';
+ const itemLink=(item,label)=>{const url=safeURL(item.url);return url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)};
+ const talkLine=t=>itemLink(t,`${t.starts_at||'—'} · ${t.title}${t.speaker?' — '+t.speaker:''}`);
+ let selected='Todos',rows=[],eventItems=new Map(),refreshing=false;
+ const items=await result(db.from('items').select(publicItemCols).eq('series_id',id).in('type',['talk','sponsor']).order('created_at'));
  if(version!==routeVersion)return;
  const talks=items.filter(i=>i.type==='talk'),sponsors=items.filter(i=>i.type==='sponsor');
- app.innerHTML=`<p class="muted">EN TODAS PARTES</p><h1>${esc(series.name)}</h1>${talks.length?`<section class="card"><h2>Agenda</h2>${talks.map(t=>`<p>${esc(t.starts_at)} · ${esc(t.title)} · ${esc(t.speaker)}</p>`).join('')}</section>`:''}${sponsors.length?`<section class="card"><h2>Patrocinadores</h2><div class="stack">${sponsors.map(s=>{const url=safeURL(s.url);return url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`:`<span>${esc(s.title)}</span>`}).join('')}</div></section>`:''}<nav class="country-chips" aria-label="Filtrar por país"></nav><p>Personas registradas por ciudad · actualización cada 5 segundos.</p><div id="cities"></div><section class="card"><h2>Administrar la serie</h2><form id="series-admin">${field('code','Código de organización','required type="password"')}<button class="secondary">Activar acceso</button></form></section>`;
+ app.innerHTML=`<p class="muted">EN TODAS PARTES</p><h1>${esc(series.name)}</h1>${talks.length?`<section class="card"><h2>Agenda</h2>${talks.map(t=>`<p>${talkLine(t)}</p>`).join('')}</section>`:''}${sponsors.length?`<section class="card"><h2>Patrocinadores</h2><div class="stack">${sponsors.map(s=>{const url=safeURL(s.url);return url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`:`<span>${esc(s.title)}</span>`}).join('')}</div></section>`:''}<nav class="country-chips" aria-label="Filtrar por país"></nav><p>Personas registradas por ciudad · actualización cada 5 segundos.</p><div id="cities"></div><section class="card"><h2>Administrar la serie</h2><form id="series-admin">${field('code','Código de organización','required type="password"')}<button class="secondary">Activar acceso</button></form></section>`;
  const render=()=>{
   if(version!==routeVersion)return;
-  const groups=countries.map(([country,cities])=>[country,cities.flatMap(city=>rows.filter(r=>r.city===city))]);
-  const other=rows.filter(r=>!countries.some(([,cities])=>cities.includes(r.city)));
-  for(const row of other){
-   const name=row.city.split(' · ')[0];
-   const group=groups.find(([country])=>country===name);
-   if(group)group[1].push(row);else groups.push([name,[row]]);
+  const grouped=new Map();
+  for(const row of rows){
+   const city=row.city||'',name=countryByCity.get(city)||city.split(' · ')[0];
+   if(!grouped.has(name))grouped.set(name,[]);
+   grouped.get(name).push(row);
   }
+  const groups=[...grouped];
   if(selected!=='Todos'&&!groups.some(([country])=>country===selected))selected='Todos';
   document.querySelector('.country-chips').innerHTML=['Todos',...groups.map(([country])=>country)].map(country=>`<button type="button" data-country="${esc(country)}" aria-pressed="${country===selected}">${esc(country)}</button>`).join('');
   document.querySelectorAll('[data-country]').forEach(button=>button.onclick=()=>{selected=button.dataset.country;render()});
   document.querySelector('#cities').innerHTML=groups.filter(([country,events])=>events.length&&(selected==='Todos'||selected===country)).map(([country,events])=>`<section class="country-section"><h2>${esc(country)}</h2><div class="grid">${events.map(r=>{
-   const talks=speakers.get(r.event_id)||[];
-   return `<div><article class="card"><h3>${esc(r.city.includes(' · ')?r.city.split(' · ').slice(1).join(' · '):r.city)}</h3><p class="live"><span class="live-dot" aria-hidden="true"></span><strong>${esc(r.members)}</strong> personas aquí</p><a class="button" href="#/j/${encodeURIComponent(r.join_code)}" aria-label="Entrar a ${esc(r.city)}">Entrar</a></article>${talks.length?`<ul class="city-speakers" aria-label="Ponentes de ${esc(r.city)}">${talks.map(t=>{const url=safeURL(t.url);return `<li>${esc(t.speaker)}${url?` · <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(new URL(url).hostname.replace(/^www\./,''))}</a>`:''}</li>`}).join('')}</ul>`:''}</div>`;
+   const items=eventItems.get(r.id)||[],talks=items.filter(i=>i.type==='talk'),sponsors=items.filter(i=>i.type==='sponsor');
+   const city=r.city||'';
+   return `<article class="card"><h3>${esc(city.includes(' · ')?city.split(' · ').slice(1).join(' · '):city)}</h3><p class="live"><span class="live-dot" aria-hidden="true"></span><strong>${esc(r.members)}</strong> personas aquí</p><a class="button" href="#/j/${encodeURIComponent(r.join_code)}" aria-label="Entrar a ${esc(city)}">Entrar</a>${talks.length?`<ul class="city-speakers" aria-label="Agenda de ${esc(city)}">${talks.map(t=>`<li>${talkLine(t)}</li>`).join('')}</ul>`:''}${sponsors.length?`<h4>Patrocinadores</h4><ul class="city-speakers">${sponsors.map(s=>`<li>${itemLink(s,s.title)}</li>`).join('')}</ul>`:''}</article>`;
   }).join('')}</div></section>`).join('')||empty('Todavía no hay ciudades.');
  };
  const refresh=async()=>{
   if(refreshing||version!==routeVersion)return;
   refreshing=true;
   try{
-   const nextRows=await rpc('series_counts',{p_series:id});
+   const events=await result(db.from('events').select('id,series_id,city,name,join_code').eq('series_id',id));
    if(version!==routeVersion)return;
-   rows=nextRows;render();
-   const entries=await Promise.all(rows.map(async r=>{
-    try{
-     const talks=await result(db.from('items').select('speaker,url').eq('event_id',r.event_id).eq('type','talk').not('speaker','is',null).order('created_at'));
-     return [r.event_id,(talks||[]).filter(t=>t.speaker?.trim()).slice(0,3)];
-    }catch{return [r.event_id,[]]}
-   }));
+   const [counts,items]=await Promise.all([
+    rpc('series_counts',{p_series:id}),
+    events.length?result(db.from('items').select(publicItemCols).in('event_id',events.map(e=>e.id)).in('type',['talk','sponsor']).order('created_at')):Promise.resolve([])
+   ]);
    if(version!==routeVersion)return;
-   speakers=new Map(entries);render();
+   const members=new Map(counts.map(r=>[r.event_id,r.members]));
+   rows=events.map(e=>({...e,members:members.get(e.id)??0}));
+   eventItems=new Map(events.map(e=>[e.id,[]]));
+   for(const item of items)eventItems.get(item.event_id)?.push(item);
+   render();
   }catch(e){if(version===routeVersion)toast(e.message)}finally{refreshing=false}
  };
  form('series-admin',async v=>{if(!await rpc('become_series_admin',{p_series:id,p_code:v.code.trim()}))throw Error('Código no válido');toast('Acceso a la serie activado');await refresh()});
