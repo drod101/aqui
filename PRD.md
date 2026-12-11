@@ -56,3 +56,10 @@ Push notifications, payments, native apps, delivery of physical swag, analytics.
 
 ## Stack
 Supabase project `hackathon-sv` (Postgres, Auth anonymous, Realtime, Storage, Edge Functions) · OpenAI gpt-5.4-mini · static page on Vercel.
+
+## Feature queue (after the core works)
+1. **Virtual conference center** [Diego, 18:00]: not only the main sponsor. An **Expo** tab with every sponsor
+   (logo, one line, link, special offer/swag code) and every presenter (talk, slides, links to the content being
+   shown in the room). Organizers add sponsors and presenter links; AI agenda import also extracts sponsors.
+   Data: items.type gains 'sponsor'; items gains `logo_url`. Ranking: main sponsor first (`tier` text).
+2. **Design pass with the ui-craft skill** at ~minute 40, screenshot at 375 px, Diego judges sameness.
