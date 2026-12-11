@@ -5,6 +5,7 @@
 .event-header{padding:16px 0 24px;border-bottom:1px solid var(--line)}.event-meta{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.city{font-weight:750}.live{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}.live-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2s ease-in-out infinite}@keyframes pulse{50%{opacity:.4}}.event-header h1{margin-bottom:8px}.agenda-card{display:grid;grid-template-columns:80px minmax(0,1fr);gap:16px;border-radius:0;border-width:0 0 1px;background:transparent;margin:0;padding:24px 0}.agenda-time{font:700 16px/1.5 ui-monospace,monospace;font-variant-numeric:tabular-nums;color:var(--accent);white-space:pre-wrap;overflow-wrap:anywhere}.agenda-card h2{margin:8px 0;font-weight:800}.speaker{margin:0 0 16px}.join-screen{max-width:640px;margin:32px auto}.join-city{font-size:24px;color:var(--accent);margin:0}.join-screen h1{font-size:clamp(48px,9vw,80px);margin:16px 0 32px}.join-screen form{border-top:1px solid var(--line);padding-top:16px}.join-screen button{width:100%;margin-top:8px}.boarding-pass{border-top:4px solid var(--accent)}.pickup-code{font:800 clamp(40px,10vw,72px)/1.2 ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:.06em;border-top:1px dashed var(--muted);border-bottom:1px dashed var(--muted);padding:24px 0;margin:24px 0;color:var(--accent);white-space:nowrap}.pickup-confirmation{position:fixed;inset:16px;z-index:40;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:var(--accent);color:#14110B;padding:32px;border:4px solid #F5A524;pointer-events:auto}.pickup-confirmation h2{font-size:clamp(40px,8vw,80px);letter-spacing:-.04em}.pickup-confirmation strong{font-size:32px;overflow-wrap:anywhere;max-width:100%}.pickup-confirmation p{font-size:24px}.pickup-check{font-size:80px;line-height:1;margin-bottom:24px}.winner{position:fixed;inset:0;z-index:30;background:var(--accent);color:#14110B;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:32px;overflow:auto}.winner:before{content:'✦';font-size:96px;line-height:1;animation:reveal .5s ease-out}.winner h1{font-size:clamp(64px,14vw,144px);margin:16px 0 24px}.winner h2{font-size:32px;max-width:800px}.winner button{background:#14110B;color:#F7F3ED;min-width:200px;margin-top:24px}.winner p{max-width:560px}.winner-name{font-weight:750;font-size:24px}@keyframes reveal{from{transform:scale(.5) rotate(-45deg)}to{transform:scale(1) rotate(0)}}.expo-logo{width:64px;height:64px;object-fit:contain;flex:none}.expo-heading{display:flex;align-items:center;gap:16px}.expo-heading h3{min-width:0}.expo-offer{white-space:pre-wrap}
 @media(max-width:640px){header,main{padding:16px}header{font-size:14px}.card{padding:16px}.event-view{padding-bottom:calc(144px + env(safe-area-inset-bottom))}.tabs{position:fixed;top:auto;bottom:0;left:0;right:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}.tabs button{min-width:0;font-size:11px;min-height:48px;padding:8px 2px}.event-view~#toasts{bottom:calc(128px + env(safe-area-inset-bottom))}.agenda-card{padding:24px 0;gap:16px;grid-template-columns:64px minmax(0,1fr)}.agenda-card h2{font-size:22px}.join-screen{margin:24px 0}.pickup-confirmation{inset:8px;padding:24px}}
 @media(prefers-reduced-motion:reduce){*,*:before{animation:none!important}}
+.country-chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0 16px;margin-bottom:24px}.country-chips button{flex:none;white-space:nowrap;border-radius:999px}.country-chips [aria-pressed=false]{background:var(--panel);color:var(--muted);border:1px solid var(--line)}.country-section{margin-bottom:32px}.city-speakers{list-style:none;margin:12px 0 0;padding:0;color:var(--muted)}.city-speakers li{overflow-wrap:anywhere}.city-speakers a{font-size:14px}
 </style></head><body><header><a href="#/">Aquí<span style="color:var(--accent)">.</span></a><span class="muted">Tu evento, aquí.</span></header><main id="app" aria-live="polite">Conectando…</main><div id="toasts" role="status" aria-live="polite"></div><div id="overlay"></div><div id="pickup-feedback" role="status" aria-live="polite" aria-atomic="true"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
@@ -36,7 +37,48 @@ async function joinPage(code,version,event){
  form('join-invitation',async v=>{if(!v.name.trim())throw Error('Escribe tu nombre.');const id=await rpc('join_event',{p_code:invitation.join_code,p_name:v.name.trim()});if(version!==routeVersion)return;if(location.hash==='#/e/'+id)await route();else location.hash='/e/'+id});
 }
 async function organizerClaim(id,code){app.innerHTML=`<h1>Organizar este evento</h1><p>Confirma tu nombre para activar el acceso del enlace.</p><form class="card" id="claim">${field('name','Tu nombre','required maxlength="80"')}<button>Activar acceso</button></form>`;form('claim',async v=>{const ok=await rpc('become_organizer',{p_event:id,p_code:code,p_name:v.name.trim()});if(!ok)throw Error('No se pudo activar el acceso.');location.replace('#/e/'+id)})}
-async function seriesPage(id,version){const series=await result(db.from('series').select(cols.series).eq('id',id).single());if(version!==routeVersion)return;app.innerHTML=`<p class="muted">EN TODAS PARTES</p><h1>${esc(series.name)}</h1><p>Personas registradas por ciudad · actualización cada 5 segundos.</p><div id="cities" class="grid"></div><section class="card"><h2>Administrar la serie</h2><form id="series-admin">${field('code','Código de organización','required type="password"')}<button class="secondary">Activar acceso</button></form></section>`;form('series-admin',async v=>{if(!await rpc('become_series_admin',{p_series:id,p_code:v.code.trim()}))throw Error('Código no válido');toast('Acceso a la serie activado')});const refresh=async()=>{try{const rows=await rpc('series_counts',{p_series:id});if(version!==routeVersion)return;document.querySelector('#cities').innerHTML=rows.map(r=>`<section class="card"><h2>${esc(r.city)}</h2><p><strong>${esc(r.members)}</strong> personas aquí</p><a class="button" href="#/j/${encodeURIComponent(r.join_code)}">Entrar · ${esc(r.join_code)}</a></section>`).join('')||empty('Todavía no hay ciudades.')}catch(e){if(version===routeVersion)toast(e.message)}};await refresh();if(version===routeVersion)poll=setInterval(refresh,5000)}
+async function seriesPage(id,version){
+ const series=await result(db.from('series').select(cols.series).eq('id',id).single());
+ if(version!==routeVersion)return;
+ const countries=[['El Salvador',['San Salvador']],['Korea',['Seoul']],['Singapore',['Singapore']],['Pakistan',['Peshawar']],['Mauritania',['Nouakchott']],['United Kingdom',['London']],['Argentina',['Rosario']],['Chile',['Santiago']],['Ecuador',['Manta']],['United States',['New York City','Austin','San Francisco']],['Canada',['Toronto']],['Mexico',['Mexico City']]];
+ let selected='Todos',rows=[],speakers=new Map(),refreshing=false;
+ app.innerHTML=`<p class="muted">EN TODAS PARTES</p><h1>${esc(series.name)}</h1><nav class="country-chips" aria-label="Filtrar por país">${['Todos',...countries.map(([country])=>country)].map(country=>`<button type="button" data-country="${esc(country)}" aria-pressed="${country===selected}">${esc(country)}</button>`).join('')}</nav><p>Personas registradas por ciudad · actualización cada 5 segundos.</p><div id="cities"></div><section class="card"><h2>Administrar la serie</h2><form id="series-admin">${field('code','Código de organización','required type="password"')}<button class="secondary">Activar acceso</button></form></section>`;
+ const render=()=>{
+  if(version!==routeVersion)return;
+  const groups=countries.map(([country,cities])=>[country,cities.flatMap(city=>rows.filter(r=>r.city===city))]);
+  const other=rows.filter(r=>!countries.some(([,cities])=>cities.includes(r.city)));
+  if(other.length)groups.push(['Otras ciudades',other]);
+  document.querySelector('#cities').innerHTML=groups.filter(([country,events])=>events.length&&(selected==='Todos'||selected===country)).map(([country,events])=>`<section class="country-section"><h2>${esc(country)}</h2><div class="grid">${events.map(r=>{
+   const talks=speakers.get(r.event_id)||[];
+   return `<div><article class="card"><h3>${esc(r.city)}</h3><p class="live"><span class="live-dot" aria-hidden="true"></span><strong>${esc(r.members)}</strong> personas aquí</p><a class="button" href="#/j/${encodeURIComponent(r.join_code)}" aria-label="Entrar a ${esc(r.city)}">Entrar</a></article>${talks.length?`<ul class="city-speakers" aria-label="Ponentes de ${esc(r.city)}">${talks.map(t=>{const url=safeURL(t.url);return `<li>${esc(t.speaker)}${url?` · <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(new URL(url).hostname.replace(/^www\./,''))}</a>`:''}</li>`}).join('')}</ul>`:''}</div>`;
+  }).join('')}</div></section>`).join('')||empty('Todavía no hay ciudades.');
+ };
+ document.querySelectorAll('[data-country]').forEach(button=>button.onclick=()=>{
+  selected=button.dataset.country;
+  document.querySelectorAll('[data-country]').forEach(chip=>chip.setAttribute('aria-pressed',String(chip.dataset.country===selected)));
+  render();
+ });
+ const refresh=async()=>{
+  if(refreshing||version!==routeVersion)return;
+  refreshing=true;
+  try{
+   const nextRows=await rpc('series_counts',{p_series:id});
+   if(version!==routeVersion)return;
+   rows=nextRows;render();
+   const entries=await Promise.all(rows.map(async r=>{
+    try{
+     const talks=await result(db.from('items').select('speaker,url').eq('event_id',r.event_id).eq('type','talk').not('speaker','is',null).order('created_at'));
+     return [r.event_id,(talks||[]).filter(t=>t.speaker?.trim()).slice(0,3)];
+    }catch{return [r.event_id,[]]}
+   }));
+   if(version!==routeVersion)return;
+   speakers=new Map(entries);render();
+  }catch(e){if(version===routeVersion)toast(e.message)}finally{refreshing=false}
+ };
+ form('series-admin',async v=>{if(!await rpc('become_series_admin',{p_series:id,p_code:v.code.trim()}))throw Error('Código no válido');toast('Acceso a la serie activado');await refresh()});
+ await refresh();
+ if(version===routeVersion)poll=setInterval(refresh,5000);
+}
 async function loadEvent(id){
  const event=await result(db.from('events').select(cols.events).eq('id',id).single());
  const organizer=await rpc('is_organizer',{e:id});
